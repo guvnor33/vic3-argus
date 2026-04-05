@@ -1,0 +1,6 @@
+﻿# Victoria 3 Data Export Mod - On Actions
+#
+# Previously used on_game_started_after_lobby to add the journal entry,
+# but that conflicts with base game effects (only one effect block wins).
+# Journal entry activation is now handled by is_shown_when_inactive in
+# data_export_je.txt, so this file is intentionally minimal.

@@ -1,0 +1,14 @@
+{
+  "name": "Argus",
+  "id": "com.local.vic3_argus",
+  "version": "1.0.0",
+  "game_id": "victoria3",
+  "picture": "thumbnail.png",
+  "supported_game_version": "1.12.*",
+  "short_description": "Exports weekly game state (population, GDP, diplomacy) to JSON for Claude analysis.",
+  "tags": [],
+  "relationships": [],
+  "game_custom_data": {
+    "multiplayer_synchronized": true
+  }
+}

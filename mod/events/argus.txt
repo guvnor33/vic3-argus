@@ -1,0 +1,112 @@
+# Argus — Victoria 3 Weekly Export Events
+#
+# Confirmed behaviour (from diagnostic testing):
+#
+# 1. save_scope_as inside an EVENT's immediate only writes to the Clausewitz
+#    scripting scope stack. It is visible in debug_log_scopes output but NOT
+#    accessible via SCOPE.sCountry('name') in debug_log strings. The Jomini data
+#    evaluator reads from a separate engine-level scope bag snapshot-captured
+#    when the event is queued.
+#
+# 2. save_scope_as inside the JOURNAL ENTRY's on_weekly_pulse effect (even inside
+#    a loop body) DOES register an engine-level scope slot accessible to the data
+#    evaluator. trigger_event snapshots the engine scope bag at call time, so each
+#    queued event sees the target value current when trigger_event was called.
+#
+# 3. ROOT.GetX fails everywhere — ROOT is untyped in the data evaluator.
+#    SCOPE.sCountry('root') and all other slot names return empty from sub-events.
+#    Only the JE-registered 'target' slot works reliably.
+#
+# 4. trigger_event inside a loop fires on the CURRENT SCOPE (iterated country),
+#    making that country ROOT in the sub-event. But ROOT is untyped in the data
+#    evaluator — use SCOPE.sCountry('target') (set in JE per-country) instead.
+#
+# Log line format
+# ─────────────────────────────────────────────────────────────────────────────
+#   ARGUS_BEGIN|<date>|<player_name>|<player_tag>
+#   ARGUS_POP|<population>
+#   ARGUS_GDP|<gdp>
+#   ARGUS_ALLY|<name>|<tag>
+#   ARGUS_VASSAL|<name>|<tag>
+#   ARGUS_PROT_CAND|<name>|<tag>
+#   ARGUS_LIB_CAND|<name>|<tag>
+#   ARGUS_LIB_OVERLORD|<name>|<tag>
+#   ARGUS_END
+
+namespace = argus
+
+# ─────────────────────────────────────────────────────────────────────────────
+# BEGIN / POP / GDP
+# JE sets save_scope_as = target (= player) before triggering this event.
+# ─────────────────────────────────────────────────────────────────────────────
+argus.1 = {
+    type = country_event
+    hidden = yes
+
+    trigger = {
+        is_player = yes
+    }
+
+    immediate = {
+        debug_log = "ARGUS_BEGIN|[TimeKeeper.GetCurrentDate.GetString]|[SCOPE.sCountry('target').GetNameNoFormatting]|[SCOPE.sCountry('target').GetTagName]"
+        debug_log = "ARGUS_POP|[SCOPE.sCountry('target').GetTotalPopulation|v]"
+        debug_log = "ARGUS_GDP|[SCOPE.sCountry('target').GetGDP|v]"
+    }
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Sub-events
+# All fired by the JE with save_scope_as = target (= the specific country)
+# immediately before trigger_event. SCOPE.sCountry('target') returns that
+# country in each sub-event.
+# ─────────────────────────────────────────────────────────────────────────────
+
+argus.3 = {   # ALLY
+    type = country_event
+    hidden = yes
+    immediate = {
+        debug_log = "ARGUS_ALLY|[SCOPE.sCountry('target').GetNameNoFormatting]|[SCOPE.sCountry('target').GetTagName]"
+    }
+}
+
+argus.4 = {   # VASSAL
+    type = country_event
+    hidden = yes
+    immediate = {
+        debug_log = "ARGUS_VASSAL|[SCOPE.sCountry('target').GetNameNoFormatting]|[SCOPE.sCountry('target').GetTagName]"
+    }
+}
+
+argus.5 = {   # PROT_CAND
+    type = country_event
+    hidden = yes
+    immediate = {
+        debug_log = "ARGUS_PROT_CAND|[SCOPE.sCountry('target').GetNameNoFormatting]|[SCOPE.sCountry('target').GetTagName]"
+    }
+}
+
+argus.6 = {   # LIB_CAND
+    type = country_event
+    hidden = yes
+    immediate = {
+        debug_log = "ARGUS_LIB_CAND|[SCOPE.sCountry('target').GetNameNoFormatting]|[SCOPE.sCountry('target').GetTagName]"
+    }
+}
+
+argus.7 = {   # END
+    type = country_event
+    hidden = yes
+    immediate = {
+        debug_log = "ARGUS_END"
+        # Clear the weekly cooldown so next week's pulse fires fresh.
+        remove_variable = argus_cooldown
+    }
+}
+
+argus.8 = {   # LIB_OVERLORD
+    type = country_event
+    hidden = yes
+    immediate = {
+        debug_log = "ARGUS_LIB_OVERLORD|[SCOPE.sCountry('target').GetNameNoFormatting]|[SCOPE.sCountry('target').GetTagName]"
+    }
+}

@@ -1,0 +1,119 @@
+# Argus — Victoria 3 Weekly Export Journal Entry
+#
+# Auto-activates for the player country via is_shown_when_inactive.
+# Fires all Argus export events every in-game week.
+# Never completes — runs for the entire campaign.
+#
+# Key architectural constraint (confirmed by diagnostic testing):
+#   save_scope_as inside an event's immediate only writes to the Clausewitz
+#   scripting scope stack — NOT to the Jomini data evaluator's engine scope bag.
+#   Only save_scope_as calls in THIS JE effect create engine-registered scope slots
+#   accessible via SCOPE.sCountry('name') in debug_log strings.
+#
+# Pattern: for each country to export, call save_scope_as = target immediately
+# before trigger_event. trigger_event snapshots the engine scope bag at call time,
+# so each sub-event sees target = its specific country.
+
+je_argus = {
+    icon = "gfx/interface/icons/event_icons/event_default.dds"
+    group = je_group_internal_affairs
+
+    is_shown_when_inactive = {
+        is_player = yes
+    }
+
+    possible = {
+        is_player = yes
+    }
+
+    complete = {
+        always = no
+    }
+
+    on_weekly_pulse = {
+        effect = {
+            # Clear any stale cooldown from a previous save or deployment.
+            # remove_variable on a non-existent variable is a no-op — harmless
+            # in the normal case where argus.7 already cleared it.
+            remove_variable = argus_cooldown
+
+            # Gate: skip if another JE instance already exported this week.
+            # set_variable executes immediately — subsequent instances see it and skip.
+            if = {
+                limit = { NOT = { has_variable = argus_cooldown } }
+
+                set_variable = { name = argus_cooldown value = 1 }
+
+                # Mark the player country so per-country loops can exclude it.
+                set_variable = { name = argus_is_player value = 1 }
+
+                # ── BEGIN / player / economy ──────────────────────────────────
+                save_scope_as = target
+                trigger_event = { id = argus.1 }
+
+                # ── Allies ────────────────────────────────────────────────────
+                every_scope_ally = {
+                    limit = { NOT = { has_variable = argus_is_player } }
+                    save_scope_as = target
+                    trigger_event = { id = argus.3 }
+                }
+
+                # ── Subjects ──────────────────────────────────────────────────
+                every_direct_subject = {
+                    save_scope_as = target
+                    trigger_event = { id = argus.4 }
+                }
+
+                # ── Protectorate candidates ────────────────────────────────────
+                every_country = {
+                    limit = {
+                        NOT = { has_variable = argus_is_player }
+                        is_subject = no
+                        country_rank < rank_value:major_power
+                    }
+                    save_scope_as = target
+                    trigger_event = { id = argus.5 }
+                }
+
+                # ── Liberation candidates ──────────────────────────────────────
+                # For each candidate: fire LIB_CAND (target = candidate) then
+                # LIB_OVERLORD (target = overlord). Both are snapshot-captured
+                # at trigger_event call time so they arrive paired in the FIFO queue.
+                every_country = {
+                    limit = {
+                        NOT = { has_variable = argus_is_player }
+                        is_subject = yes
+                        NOT = { is_subject_of = ROOT }
+                        OR = {
+                            any_scope_state = {
+                                any_neighbouring_state = {
+                                    owner = ROOT
+                                }
+                            }
+                            overlord = {
+                                any_scope_state = {
+                                    any_neighbouring_state = {
+                                        owner = ROOT
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    save_scope_as = target
+                    trigger_event = { id = argus.6 }
+                    overlord = {
+                        save_scope_as = target
+                        trigger_event = { id = argus.8 }
+                    }
+                }
+
+                remove_variable = argus_is_player
+
+                # ── END ───────────────────────────────────────────────────────
+                # Fires on ROOT (= player). argus.7 clears argus_cooldown
+                # so next week's pulse fires fresh.
+                trigger_event = { id = argus.7 }
+            }
+        }
+    }
+}

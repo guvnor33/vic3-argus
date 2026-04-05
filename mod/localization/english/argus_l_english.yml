@@ -1,0 +1,4 @@
+l_english:
+ je_argus: "Argus"
+ je_argus_reason: "Exporting weekly game state for Claude analysis."
+ je_argus_tooltip: "Argus is actively recording weekly game state to a log file for Claude analysis."

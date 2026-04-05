@@ -1,0 +1,17 @@
+# Claude Code internal files
+.claude/
+
+# Project instructions (private)
+CLAUDE.md
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+*.egg-info/
+
+# Output data (generated at runtime)
+companion/argus_data.json
